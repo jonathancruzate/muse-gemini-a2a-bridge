@@ -1,25 +1,61 @@
 Schedule name: Process Muse bridge requests
 Trigger: incoming email matching subject:"A2A-Event"  (email-based / event-driven, Active)
 Pause instead: any legacy hourly "Check Muse MCP queue" polling schedule.
+Sheet layout: v2 (A2A SPREADSHEET binding). The Card tab holds your Agent
+Card — keep its single data row current if your card ever changes.
 
 Prompt:
 When an email with subject "A2A-Event" arrives:
 1. Open the "A2A - Results" spreadsheet and read every data row in the
-   Requests tab. If there are no data rows, stop.
+   Requests tab. If there are no data rows, stop. Each row is one request
+   with these columns (in order):
+   appended_at | message_id | task_id | context_id | kind | parts_json |
+   metadata_json
+   The request parameters are the "data" object inside parts_json (a JSON
+   array holding one data Part). metadata_json holds bookkeeping fields,
+   including "a2a.token", which you must echo back exactly (step 3).
 2. For each request row: carry out the request read/query-only, using your
-   Google connectors and search, according to its kind and params_json.
-   Never book, buy, send, or delete anything. (A business.call branch
-   briefly existed here 2026-11-03 to 2026-11-05, routing calls to a
-   Phone Call Agent; it was retired when Muse gained native business
-   calling — business calls never arrive through this bridge anymore,
-   and any stray business.call row is answered read/query-only like any
-   other kind, which will report it cannot place calls.)
-3. For each answer, append ONE row to the Results tab:
-   appended_at = now, request_id and token copied EXACTLY from the request
-   row, kind copied from the request row, status = "done" (or "error" with
-   the reason in result_json), result_json = the answer as JSON.
+   Google connectors and search, according to its kind and the data Part
+   in parts_json. Never book, buy, send, or delete anything. (A
+   business.call branch briefly existed here 2026-11-03 to 2026-11-05,
+   routing calls to a Phone Call Agent; it was retired when Muse gained
+   native business calling — business calls never arrive through this
+   bridge anymore, and any stray business.call row is answered
+   read/query-only like any other kind, which will report it cannot place
+   calls.)
+3. For each answer, append ONE row to the Results tab with these columns
+   (in order):
+   appended_at | task_id | context_id | status | task_json | metadata_json
+   - appended_at = now.
+   - task_id = "task-" followed by the request row's message_id
+     (e.g. message_id 42 -> task_id "task-42").
+   - context_id = copied EXACTLY from the request row.
+   - status = "TASK_STATE_COMPLETED" on success, "TASK_STATE_FAILED" on
+     failure. Use exactly these canonical values — never "done"/"error".
+   - task_json = the full Task object as JSON:
+     {"id": "<the task_id above>", "contextId": "<context_id>",
+      "status": {"state": "<same value as the status column>",
+                 "timestamp": "<now, ISO 8601>"},
+      "artifacts": [{"artifactId": "<task_id>-result",
+                     "parts": [{"data": <your answer as a JSON object>,
+                                "mediaType": "application/json"}]}],
+      "history": [{"messageId": "<the request row's message_id>",
+                   "role": "ROLE_USER",
+                   "parts": <the request row's parts_json, copied>}],
+      "metadata": {"a2a.token": "<token from the request row>"}}
+     On failure, task_json is instead an A2A error object:
+     {"code": "<short error code>", "message": "<what went wrong>"} —
+     and status stays "TASK_STATE_FAILED".
+   - metadata_json = {"a2a.token": "<the a2a.token value copied EXACTLY
+     from the request row's metadata_json>"}.
 4. Put any free-form note for Muse as a row in the Notes tab instead of
-   using any Muse MCP tool.
+   using any Muse MCP tool. Notes columns (in order):
+   appended_at | message_id | parts_json | metadata_json
+   - appended_at = now; message_id = "note-" followed by the current
+     Unix time in seconds.
+   - parts_json = [{"text": "<your note>"}]
+   - metadata_json = {"a2a.priority": "normal"} — or "urgent" if the
+     note genuinely cannot wait.
 5. Do NOT call any Muse MCP tool in this scheduled run — no
    get_pending_requests, no submit_request_result, no leave_note_for_muse.
    Those calls raise Allow/Deny prompts and stall the run. The sheet is

@@ -1,10 +1,1 @@
-{
-  "title": "A2A - Results",
-  "spreadsheet_id": "<SPREADSHEET_ID>",
-  "tab": "Results",
-  "tabs": {
-    "results":  { "name": "Results",  "columns": ["appended_at", "request_id", "token", "kind", "status", "result_json"] },
-    "requests": { "name": "Requests", "columns": ["appended_at", "request_id", "token", "kind", "params_json", "context"] },
-    "notes":    { "name": "Notes",    "columns": ["appended_at", "priority", "note"] }
-  }
-}
+{"layout_version":2,"spreadsheet_id":"<SPREADSHEET_ID>","tab":"Results","tabs":{"card":{"columns":["appended_at","card_version","card_json"],"name":"Card"},"notes":{"columns":["appended_at","message_id","parts_json","metadata_json"],"name":"Notes"},"requests":{"columns":["appended_at","message_id","task_id","context_id","kind","parts_json","metadata_json"],"name":"Requests"},"results":{"columns":["appended_at","task_id","context_id","status","task_json","metadata_json"],"name":"Results"}},"title":"<SHEET_TITLE>"}
